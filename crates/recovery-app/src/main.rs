@@ -1802,17 +1802,84 @@ impl eframe::App for RecoveryApp {
 
                 // Beatmap list card
                 card_frame().show(ui, |ui| {
-                    // Column headers
-                    ui.horizontal(|ui| {
-                        ui.add_space(120.0);
-                        ui.label(RichText::new("BEATMAP").size(10.0).strong().color(TEXT_MUTED));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.add_sized([110.0, 18.0], egui::Label::new(RichText::new("RECOVERY").size(10.0).strong().color(TEXT_MUTED)));
-                            ui.add_sized([92.0, 18.0], egui::Label::new(RichText::new("SOURCE").size(10.0).strong().color(TEXT_MUTED)));
-                            ui.add_sized([74.0, 18.0], egui::Label::new(RichText::new("VARIANT").size(10.0).strong().color(TEXT_MUTED)));
-                            ui.add_sized([54.0, 18.0], egui::Label::new(RichText::new("PLAYS").size(10.0).strong().color(TEXT_MUTED)));
+                    // Shared exact column geometry computed once so header and every row align mathematically.
+                    const ROW_PAD_X: f32 = 8.0;
+                    const ROW_PAD_Y: f32 = 6.0;
+                    const COL_GAP: f32 = 8.0;
+                    const SCROLLBAR_GUTTER: f32 = 16.0;
+                    const COL_CHECK: f32 = 24.0;
+                    const COL_THUMB: f32 = 66.0;
+                    const COL_PLAYS: f32 = 60.0;
+                    const COL_VARIANT: f32 = 78.0;
+                    const COL_SOURCE: f32 = 108.0;
+                    const COL_RECOVERY: f32 = 114.0;
+
+                    let row_outer_w = (ui.available_width() - SCROLLBAR_GUTTER).max(560.0);
+                    let inner_w = (row_outer_w - ROW_PAD_X * 2.0).max(520.0);
+                    let fixed_cols_w = COL_CHECK + COL_THUMB + COL_PLAYS + COL_VARIANT + COL_SOURCE + COL_RECOVERY + COL_GAP * 6.0;
+                    let col_beatmap = (inner_w - fixed_cols_w).max(160.0);
+
+                    let x_check = 0.0_f32;
+                    let x_thumb = x_check + COL_CHECK + COL_GAP;
+                    let x_beatmap = x_thumb + COL_THUMB + COL_GAP;
+                    let x_plays = x_beatmap + col_beatmap + COL_GAP;
+                    let x_variant = x_plays + COL_PLAYS + COL_GAP;
+                    let x_source = x_variant + COL_VARIANT + COL_GAP;
+                    let x_recovery = x_source + COL_SOURCE + COL_GAP;
+
+                    // Column headers (uses exact same x_* coordinates as every row below)
+                    egui::Frame::new()
+                        .inner_margin(egui::Margin::symmetric(ROW_PAD_X as i8, 2))
+                        .show(ui, |ui| {
+                            let (_id, row_rect) = ui.allocate_space(Vec2::new(inner_w, 18.0));
+                            let header_font = FontId::proportional(10.0);
+                            let painter = ui.painter();
+
+                            let r_beatmap = col_rect(row_rect, x_beatmap, col_beatmap);
+                            painter.text(
+                                egui::pos2(r_beatmap.min.x, r_beatmap.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                "BEATMAP",
+                                header_font.clone(),
+                                TEXT_MUTED,
+                            );
+
+                            let r_plays = col_rect(row_rect, x_plays, COL_PLAYS);
+                            painter.text(
+                                r_plays.center(),
+                                egui::Align2::CENTER_CENTER,
+                                "PLAYS",
+                                header_font.clone(),
+                                TEXT_MUTED,
+                            );
+
+                            let r_variant = col_rect(row_rect, x_variant, COL_VARIANT);
+                            painter.text(
+                                r_variant.center(),
+                                egui::Align2::CENTER_CENTER,
+                                "VARIANT",
+                                header_font.clone(),
+                                TEXT_MUTED,
+                            );
+
+                            let r_source = col_rect(row_rect, x_source, COL_SOURCE);
+                            painter.text(
+                                egui::pos2(r_source.min.x, r_source.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                "SOURCE",
+                                header_font.clone(),
+                                TEXT_MUTED,
+                            );
+
+                            let r_recovery = col_rect(row_rect, x_recovery, COL_RECOVERY);
+                            painter.text(
+                                r_recovery.center(),
+                                egui::Align2::CENTER_CENTER,
+                                "RECOVERY",
+                                header_font,
+                                TEXT_MUTED,
+                            );
                         });
-                    });
                     ui.separator();
 
                     if self.displayed_indices.is_empty() {
@@ -1841,7 +1908,8 @@ impl eframe::App for RecoveryApp {
                             });
                         });
                     } else {
-                        let row_height = 70.0;
+                        let inner_h = 54.0_f32;
+                        let row_height = inner_h + ROW_PAD_Y * 2.0;
                         let num_rows = self.displayed_indices.len();
                         let has_compared = self.has_compared_library;
                         let indices_snapshot = self.displayed_indices.clone();
@@ -1849,6 +1917,7 @@ impl eframe::App for RecoveryApp {
                         egui::ScrollArea::vertical()
                             .auto_shrink([false, false])
                             .show_rows(ui, row_height, num_rows, |ui, row_range| {
+                                ui.spacing_mut().item_spacing.y = 4.0;
                                 for row_idx in row_range {
                                     let set_idx = indices_snapshot[row_idx];
                                     let set = &mut self.raw_sets[set_idx];
@@ -1857,153 +1926,166 @@ impl eframe::App for RecoveryApp {
                                     egui::Frame::new()
                                         .fill(bg)
                                         .stroke(Stroke::new(0.5_f32, STROKE_COL))
-                                        .inner_margin(egui::Margin::symmetric(8, 6))
+                                        .corner_radius(CornerRadius::same(6))
+                                        .inner_margin(egui::Margin::symmetric(ROW_PAD_X as i8, ROW_PAD_Y as i8))
                                         .show(ui, |ui| {
-                                            ui.set_min_height(row_height - 14.0);
-                                            ui.horizontal(|ui| {
-                                                // Checkbox
-                                                ui.checkbox(&mut set.is_selected, "");
+                                            let (_id, row_rect) = ui.allocate_space(Vec2::new(inner_w, inner_h));
 
-                                                // Cover thumbnail (lazy loaded only for visible rows!)
-                                                let thumb = self.thumbnails.get_or_request(set.set_id, &self.rt, ctx);
-                                                if let Some(tex) = thumb {
-                                                    ui.add(
-                                                        egui::Image::new((tex.id(), Vec2::new(66.0, 50.0)))
-                                                            .corner_radius(CornerRadius::same(6)),
-                                                    );
-                                                } else {
-                                                    let (rect, _) = ui.allocate_exact_size(Vec2::new(66.0, 50.0), egui::Sense::hover());
-                                                    ui.painter().rect_filled(rect, CornerRadius::same(6), Color32::from_rgb(0x25, 0x2C, 0x3C));
-                                                    ui.painter().text(
-                                                        rect.center(),
-                                                        egui::Align2::CENTER_CENTER,
-                                                        "♪",
-                                                        FontId::proportional(20.0),
-                                                        ACCENT,
-                                                    );
-                                                }
+                                            // 1. Checkbox (exact center of COL_CHECK)
+                                            let r_check = col_rect(row_rect, x_check, COL_CHECK);
+                                            let cb_rect = egui::Rect::from_center_size(r_check.center(), Vec2::splat(18.0));
+                                            ui.put(cb_rect, egui::Checkbox::without_text(&mut set.is_selected));
 
-                                                ui.add_space(6.0);
-
-                                                // Right-aligned fixed columns first so center text takes remaining width
-                                                let center_w = (ui.available_width() - 350.0).max(150.0);
-                                                ui.allocate_ui_with_layout(
-                                                    Vec2::new(center_w, 52.0),
-                                                    egui::Layout::top_down(egui::Align::LEFT),
-                                                    |ui| {
-                                                        ui.add(
-                                                            egui::Label::new(RichText::new(&set.title).size(13.0).strong().color(TEXT_PRIMARY))
-                                                                .truncate(),
-                                                        )
-                                                        .on_hover_text(format!(
-                                                            "{}\n{} · {} difficulties\nStatus: {}",
-                                                            set.title,
-                                                            set.ruleset_display(),
-                                                            set.difficulties.len(),
-                                                            set.status
-                                                        ));
-                                                        ui.add(
-                                                            egui::Label::new(RichText::new(&set.artist).size(11.5).color(TEXT_SECONDARY))
-                                                                .truncate(),
-                                                        );
-                                                        ui.horizontal(|ui| {
-                                                            let id_label = if set.set_id > 0 {
-                                                                format!("#{}", set.set_id)
-                                                            } else {
-                                                                "Local".to_string()
-                                                            };
-                                                            ui.label(RichText::new(id_label).size(10.0).color(ACCENT));
-                                                            if set.recovery_status.is_error() {
-                                                                let err = set.failure_reason.as_deref().unwrap_or("Failed");
-                                                                ui.add(egui::Label::new(RichText::new(err).size(10.0).color(DANGER_FG)).truncate())
-                                                                    .on_hover_text(err);
-                                                            } else {
-                                                                ui.add(
-                                                                    egui::Label::new(
-                                                                        RichText::new(format!("mapped by {}", set.mapper))
-                                                                            .size(10.0)
-                                                                            .color(TEXT_MUTED),
-                                                                    )
-                                                                    .truncate(),
-                                                                );
-                                                            }
-                                                        });
-                                                    },
+                                            // 2. Cover thumbnail (exact center of COL_THUMB)
+                                            let r_thumb = col_rect(row_rect, x_thumb, COL_THUMB);
+                                            let img_rect = egui::Rect::from_center_size(r_thumb.center(), Vec2::new(66.0, 50.0));
+                                            let thumb = self.thumbnails.get_or_request(set.set_id, &self.rt, ctx);
+                                            if let Some(tex) = thumb {
+                                                ui.put(
+                                                    img_rect,
+                                                    egui::Image::new((tex.id(), Vec2::new(66.0, 50.0)))
+                                                        .corner_radius(CornerRadius::same(6)),
                                                 );
-
-                                                // Plays
-                                                ui.add_sized(
-                                                    [54.0, 20.0],
-                                                    egui::Label::new(RichText::new(set.total_play_count().to_string()).size(11.5).color(TEXT_PRIMARY)),
+                                            } else {
+                                                ui.painter().rect_filled(img_rect, CornerRadius::same(6), Color32::from_rgb(0x25, 0x2C, 0x3C));
+                                                ui.painter().text(
+                                                    img_rect.center(),
+                                                    egui::Align2::CENTER_CENTER,
+                                                    "♪",
+                                                    FontId::proportional(20.0),
+                                                    ACCENT,
                                                 );
+                                            }
 
-                                                // Per-map Variant override pill
-                                                let (v_label, v_bg, v_fg) = match set.requested_variant_override {
-                                                    Some(DownloadVariant::NoVideo) => ("No Video", ACCENT_SOFT, ACCENT),
-                                                    Some(DownloadVariant::Full) => ("Full", ACCENT_SOFT, ACCENT),
-                                                    None => ("Auto", Color32::from_rgb(0x20, 0x26, 0x36), TEXT_SECONDARY),
-                                                };
-                                                let v_btn = egui::Button::new(RichText::new(v_label).size(10.0).color(v_fg))
-                                                    .fill(v_bg)
-                                                    .corner_radius(CornerRadius::same(5))
-                                                    .min_size(Vec2::new(66.0, 24.0));
-                                                if ui
-                                                    .add(v_btn)
-                                                    .on_hover_text("Click to toggle per-map variant: Auto, No Video, or Full")
-                                                    .clicked()
-                                                {
-                                                    set.requested_variant_override = match set.requested_variant_override {
-                                                        None => Some(DownloadVariant::NoVideo),
-                                                        Some(DownloadVariant::NoVideo) => Some(DownloadVariant::Full),
-                                                        Some(DownloadVariant::Full) => None,
+                                            // 3. Beatmap metadata (exact [x_beatmap .. x_beatmap + col_beatmap])
+                                            let r_beatmap = col_rect(row_rect, x_beatmap, col_beatmap);
+                                            cell_ui(ui, r_beatmap, egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                                                ui.spacing_mut().item_spacing.y = 2.0;
+                                                ui.add(
+                                                    egui::Label::new(RichText::new(&set.title).size(13.0).strong().color(TEXT_PRIMARY))
+                                                        .truncate(),
+                                                )
+                                                .on_hover_text(format!(
+                                                    "{}\n{} · {} difficulties\nStatus: {}",
+                                                    set.title,
+                                                    set.ruleset_display(),
+                                                    set.difficulties.len(),
+                                                    set.status
+                                                ));
+                                                ui.add(
+                                                    egui::Label::new(RichText::new(&set.artist).size(11.5).color(TEXT_SECONDARY))
+                                                        .truncate(),
+                                                );
+                                                ui.horizontal(|ui| {
+                                                    ui.spacing_mut().item_spacing.x = 6.0;
+                                                    let id_label = if set.set_id > 0 {
+                                                        format!("#{}", set.set_id)
+                                                    } else {
+                                                        "Local".to_string()
                                                     };
-                                                    if let Some(ov) = set.requested_variant_override {
-                                                        set.requested_variant = ov;
+                                                    ui.label(RichText::new(id_label).size(10.0).color(ACCENT));
+                                                    if set.recovery_status.is_error() {
+                                                        let err = set.failure_reason.as_deref().unwrap_or("Failed");
+                                                        ui.add(egui::Label::new(RichText::new(err).size(10.0).color(DANGER_FG)).truncate())
+                                                            .on_hover_text(err);
+                                                    } else {
+                                                        ui.add(
+                                                            egui::Label::new(
+                                                                RichText::new(format!("mapped by {}", set.mapper))
+                                                                    .size(10.0)
+                                                                    .color(TEXT_MUTED),
+                                                            )
+                                                            .truncate(),
+                                                        );
                                                     }
-                                                }
-
-                                                // Evidence + Game Presence
-                                                ui.allocate_ui_with_layout(
-                                                    Vec2::new(92.0, 42.0),
-                                                    egui::Layout::top_down(egui::Align::LEFT),
-                                                    |ui| {
-                                                        ui.label(
-                                                            RichText::new(set.overall_evidence_level().display_name())
-                                                                .size(11.0)
-                                                                .color(WARNING),
-                                                        );
-                                                        let presence = if set.has_game_files {
-                                                            "Found in osu!"
-                                                        } else if has_compared {
-                                                            "Not found in osu!"
-                                                        } else {
-                                                            "Not checked"
-                                                        };
-                                                        ui.label(RichText::new(presence).size(9.5).color(TEXT_MUTED));
-                                                    },
-                                                );
-
-                                                // Recovery status badge
-                                                let (badge_bg, badge_fg) = if set.recovery_status.is_completed() {
-                                                    (Color32::from_rgb(0x19, 0x3A, 0x33), SUCCESS)
-                                                } else if set.recovery_status.is_error() {
-                                                    (Color32::from_rgb(0x49, 0x27, 0x37), DANGER_FG)
-                                                } else {
-                                                    (Color32::from_rgb(0x25, 0x2A, 0x38), TEXT_PRIMARY)
-                                                };
-                                                egui::Frame::new()
-                                                    .fill(badge_bg)
-                                                    .corner_radius(CornerRadius::same(6))
-                                                    .inner_margin(egui::Margin::symmetric(8, 4))
-                                                    .show(ui, |ui| {
-                                                        ui.set_min_width(88.0);
-                                                        ui.label(
-                                                            RichText::new(set.recovery_status.display_label())
-                                                                .size(10.0)
-                                                                .color(badge_fg),
-                                                        );
-                                                    });
+                                                });
                                             });
+
+                                            // 4. Plays (dead-center under PLAYS header)
+                                            let r_plays = col_rect(row_rect, x_plays, COL_PLAYS);
+                                            ui.painter().text(
+                                                r_plays.center(),
+                                                egui::Align2::CENTER_CENTER,
+                                                set.total_play_count().to_string(),
+                                                FontId::proportional(11.5),
+                                                TEXT_PRIMARY,
+                                            );
+
+                                            // 5. Per-map Variant override pill (dead-center under VARIANT header)
+                                            let r_variant = col_rect(row_rect, x_variant, COL_VARIANT);
+                                            let btn_rect = egui::Rect::from_center_size(r_variant.center(), Vec2::new(68.0, 24.0));
+                                            let (v_label, v_bg, v_fg) = match set.requested_variant_override {
+                                                Some(DownloadVariant::NoVideo) => ("No Video", ACCENT_SOFT, ACCENT),
+                                                Some(DownloadVariant::Full) => ("Full", ACCENT_SOFT, ACCENT),
+                                                None => ("Auto", Color32::from_rgb(0x20, 0x26, 0x36), TEXT_SECONDARY),
+                                            };
+                                            let v_btn = egui::Button::new(RichText::new(v_label).size(10.0).color(v_fg))
+                                                .fill(v_bg)
+                                                .corner_radius(CornerRadius::same(5))
+                                                .min_size(Vec2::new(68.0, 24.0));
+                                            if ui
+                                                .put(btn_rect, v_btn)
+                                                .on_hover_text("Click to toggle per-map variant: Auto, No Video, or Full")
+                                                .clicked()
+                                            {
+                                                set.requested_variant_override = match set.requested_variant_override {
+                                                    None => Some(DownloadVariant::NoVideo),
+                                                    Some(DownloadVariant::NoVideo) => Some(DownloadVariant::Full),
+                                                    Some(DownloadVariant::Full) => None,
+                                                };
+                                                if let Some(ov) = set.requested_variant_override {
+                                                    set.requested_variant = ov;
+                                                }
+                                            }
+
+                                            // 6. Evidence + Game Presence (exact left-aligned under SOURCE header)
+                                            let r_source = col_rect(row_rect, x_source, COL_SOURCE);
+                                            cell_ui(ui, r_source, egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                                                ui.add_space(10.0);
+                                                ui.spacing_mut().item_spacing.y = 2.0;
+                                                ui.add(
+                                                    egui::Label::new(
+                                                        RichText::new(set.overall_evidence_level().display_name())
+                                                            .size(11.0)
+                                                            .color(WARNING),
+                                                    )
+                                                    .truncate(),
+                                                );
+                                                let presence = if set.has_game_files {
+                                                    "Found in osu!"
+                                                } else if has_compared {
+                                                    "Not found in osu!"
+                                                } else {
+                                                    "Not checked"
+                                                };
+                                                ui.add(
+                                                    egui::Label::new(RichText::new(presence).size(9.5).color(TEXT_MUTED))
+                                                        .truncate(),
+                                                );
+                                            });
+
+                                            // 7. Recovery status pill (dead-center under RECOVERY header)
+                                            let r_recovery = col_rect(row_rect, x_recovery, COL_RECOVERY);
+                                            let pill_rect = egui::Rect::from_center_size(r_recovery.center(), Vec2::new(104.0, 26.0));
+                                            let (badge_bg, badge_fg) = if set.recovery_status.is_completed() {
+                                                (Color32::from_rgb(0x19, 0x3A, 0x33), SUCCESS)
+                                            } else if set.recovery_status.is_error() {
+                                                (Color32::from_rgb(0x49, 0x27, 0x37), DANGER_FG)
+                                            } else {
+                                                (Color32::from_rgb(0x25, 0x2A, 0x38), TEXT_PRIMARY)
+                                            };
+                                            ui.painter().rect_filled(pill_rect, CornerRadius::same(6), badge_bg);
+                                            ui.painter().text(
+                                                pill_rect.center(),
+                                                egui::Align2::CENTER_CENTER,
+                                                set.recovery_status.display_label(),
+                                                FontId::proportional(10.5),
+                                                badge_fg,
+                                            );
+                                            if let Some(ref reason) = set.failure_reason {
+                                                ui.interact(pill_rect, ui.id().with(("status_tip", row_idx)), egui::Sense::hover())
+                                                    .on_hover_text(reason);
+                                            }
                                         });
                                 }
                             });
@@ -2057,6 +2139,24 @@ fn format_bytes(bytes: u64) -> String {
     } else {
         format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
     }
+}
+
+fn col_rect(row_rect: egui::Rect, offset_x: f32, width: f32) -> egui::Rect {
+    egui::Rect::from_min_size(
+        egui::pos2(row_rect.min.x + offset_x, row_rect.min.y),
+        Vec2::new(width, row_rect.height()),
+    )
+}
+
+fn cell_ui(
+    ui: &mut egui::Ui,
+    rect: egui::Rect,
+    layout: egui::Layout,
+    add_contents: impl FnOnce(&mut egui::Ui),
+) {
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
+    child.set_clip_rect(rect.intersect(ui.clip_rect()));
+    add_contents(&mut child);
 }
 
 fn card_frame() -> egui::Frame {
