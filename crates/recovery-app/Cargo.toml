@@ -1,0 +1,37 @@
+[package]
+name = "recovery-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "Osu_Library_Recovery"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+dirs.workspace = true
+eframe.workspace = true
+egui.workspace = true
+image.workspace = true
+open.workspace = true
+recovery-core = { path = "../recovery-core" }
+recovery-downloads = { path = "../recovery-downloads" }
+recovery-import = { path = "../recovery-import" }
+recovery-local = { path = "../recovery-local" }
+recovery-osu-api = { path = "../recovery-osu-api" }
+recovery-packaging = { path = "../recovery-packaging" }
+reqwest.workspace = true
+rfd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+uuid.workspace = true
+zip.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+reqwest = { workspace = true, features = ["native-tls"] }
+
+[target.'cfg(not(windows))'.dependencies]
+reqwest = { workspace = true, features = ["rustls-tls"] }

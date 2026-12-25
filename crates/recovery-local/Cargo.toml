@@ -1,0 +1,18 @@
+[package]
+name = "recovery-local"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+dirs.workspace = true
+hex.workspace = true
+md-5.workspace = true
+recovery-core = { path = "../recovery-core" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio-util.workspace = true
+walkdir.workspace = true

@@ -482,6 +482,10 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
+# Rust build output
+/target/
+**/*.rs.bk
+
 # Beatmap Library Recovery: local credentials and private user data
 .env.*
 !.env.example
